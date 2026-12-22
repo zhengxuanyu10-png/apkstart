@@ -33,6 +33,14 @@ raw 地址：`https://raw.githubusercontent.com/zhengxuanyu10-png/apkstart/appst
 - 维护：`python build_oss_source.py`（生成 oss.json）、`--proxy`（生成 oss-proxy.json）、`--check [--out 文件]`（只校验）。
 - 版权归各自开发者，遵循各自开源许可。
 
+## 自动同步（2026-12-22 起，student → GitHub）
+
+- 流程：student 上 `appstore-sync.timer`（每 6h）→ `appstore-sync.service` 生成 `/opt/appstore/appstore` 并给 `/repo.json` → **`OnSuccess=appstore-github.service`** 立即把 `/repo.json` 转成 6 个 `zhoumo*.json` 推到本分支并逐文件 purge jsDelivr；另有 `appstore-github.timer`（每 6h，`OnBootSec=8min`）兜底。无变化时不 commit。
+- 脚本：`/opt/appstore/publish_github.py`（student）；生成逻辑 = `zhoumo2.json` 全量（id `.full`）、`zhoumo.json`/`repo.json` 仅最新版（id `store.zhoumo.appstore`）、三个 mini 取父文件前 30 条。
+- 凭据：仓库 Deploy Key `student-appstore-sync`（write，仅本仓库）；克隆 `/opt/appstore/github-repo`（`core.sshCommand` 指向 `/root/.ssh/id_ed25519_appstore`）。
+- 日志 / 手动：`/var/log/appstore-github.log`；`systemctl start appstore-github.service`；查看 `systemctl list-timers appstore-github.timer appstore-sync.timer`。
+- 停用：`systemctl disable --now appstore-github.timer` 并删 `/etc/systemd/system/appstore-sync.service.d/onsuccess.conf` 后 `systemctl daemon-reload`。
+
 ## 其它
 
 - `zhoumo*.json` 是第三方源「周末的软件源」的镜像，内容与版权归原站及各自开发者所有。
