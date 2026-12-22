@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 构建「周末的软件源 · 开源应用集」AltStore 源（oss.json）
+以及 gh-proxy 镜像版（oss-proxy.json）
 
 数据来源（全部为开源 / 官方合法源，使用公开 JSON）：
   1. AltGallery      https://github.com/bebound/AltGallery  -> all-apps.json（GitHub 开源 iOS 应用，MIT）
@@ -15,8 +16,9 @@
 用法：
   python build_oss_source.py              # 拉取上游并生成 oss.json
   python build_oss_source.py --check      # 只校验已有的 oss.json（不联网）
-  python build_oss_source.py --proxy      # 额外把 GitHub raw/release 链接改写到 gh-proxy.com 镜像
+  python build_oss_source.py --proxy      # 生成 oss-proxy.json：GitHub 链接经 gh-proxy.com 镜像，独立 identifier/sourceURL
   python build_oss_source.py --out xxx.json
+  python build_oss_source.py --check --out oss-proxy.json
 """
 import argparse
 import json
@@ -31,7 +33,7 @@ SOURCES = [
     ("AltStore", "https://apps.altstore.io/"),
     ("SideStore", "https://apps.sidestore.io/"),
 ]
-JAIL_RAW = ("https://raw.githubusercontent.com/", "https://github.com/")
+JAIL_RAW = ("https://raw.githubusercontent.com/", "https://github.com/", "https://user-images.githubusercontent.com/")
 PROXY_PREFIX = "https://gh-proxy.com/"
 
 NAME = "周末的软件源 · 开源应用集"
@@ -45,6 +47,9 @@ DESCRIPTION = (
 ICON_URL = "https://cdn.jsdelivr.net/gh/bebound/AltGallery@master/assets/icon.webp"
 WEBSITE = "https://github.com/bebound/AltGallery"
 SOURCE_URL = "https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/oss.json"
+PROXY_NAME = "周末的软件源 · 开源应用集（gh-proxy 镜像）"
+PROXY_IDENTIFIER = "store.zhoumo.opensource.proxy"
+PROXY_SOURCE_URL = "https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/oss-proxy.json"
 TINT = "3B82F6"
 
 HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -151,14 +156,14 @@ def build(proxy=False):
             kept += 1
         stats[label] = {"fetched": len(apps), "kept": kept, "dup_skipped": skipped}
     doc = {
-        "name": NAME,
-        "identifier": IDENTIFIER,
+        "name": PROXY_NAME if proxy else NAME,
+        "identifier": PROXY_IDENTIFIER if proxy else IDENTIFIER,
         "subtitle": SUBTITLE,
         "description": DESCRIPTION,
         "iconURL": proxyize(ICON_URL) if proxy else ICON_URL,
         "tintColor": TINT,
         "website": WEBSITE,
-        "sourceURL": SOURCE_URL,
+        "sourceURL": PROXY_SOURCE_URL if proxy else SOURCE_URL,
         "apps": list(merged.values()),
     }
     return doc, stats
@@ -208,12 +213,13 @@ def check(doc):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="只校验已有输出文件")
-    ap.add_argument("--proxy", action="store_true", help="GitHub 链接改写到 gh-proxy.com")
-    ap.add_argument("--out", default=os.path.join(HERE, "oss.json"))
+    ap.add_argument("--proxy", action="store_true", help="生成 gh-proxy 镜像版（默认输出 oss-proxy.json）")
+    ap.add_argument("--out", default=None, help="输出路径（默认 oss.json；--proxy 时默认 oss-proxy.json）")
     args = ap.parse_args()
+    out = args.out or os.path.join(HERE, "oss-proxy.json" if args.proxy else "oss.json")
 
     if args.check:
-        with open(args.out, encoding="utf-8") as f:
+        with open(out, encoding="utf-8") as f:
             doc = json.load(f)
         errs, warns = check(doc)
         print("apps=%d versions=%d" % (len(doc.get("apps", [])), sum(len(a.get("versions", [])) for a in doc.get("apps", []))))
@@ -226,9 +232,9 @@ def main():
 
     doc, stats = build(proxy=args.proxy)
     errs, warns = check(doc)
-    with open(args.out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
-    print("written:", args.out, os.path.getsize(args.out), "bytes")
+    print("written:", out, os.path.getsize(out), "bytes")
     print("apps=%d versions=%d" % (len(doc["apps"]), sum(len(a["versions"]) for a in doc["apps"])))
     for k, v in stats.items():
         print("  %-10s fetched=%d kept=%d dup_skipped=%d" % (k, v["fetched"], v["kept"], v["dup_skipped"]))

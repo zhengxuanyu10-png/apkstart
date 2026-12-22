@@ -6,26 +6,31 @@
 
 | 文件 | 源地址（jsDelivr） | 内容 |
 |---|---|---|
-| `zhoumo2.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/zhoumo2.json` | 周末的软件源（免解锁+）全量：1932 个 App / 2909 个版本（推荐） |
-| `zhoumo.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/zhoumo.json` | 周末的软件源（免解锁+）：1643 个 App，每个 1 个版本 |
+| `zhoumo2.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/zhoumo2.json` | 周末的软件源（免解锁+）全量：**1909 个 App / 2889 个版本**（2026-12-22 刷新，推荐） |
+| `zhoumo.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/zhoumo.json` | 同源「仅最新版」：1909 个 App，每个 1 个版本 |
 | `repo.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/repo.json` | 与 `zhoumo.json` 同内容（旧地址，保留兼容） |
 | `oss.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/oss.json` | 开源应用集：AltGallery + AltStore / SideStore 官方，150 个 App / 208 个版本（开源、官方分流） |
+| `oss-proxy.json` | `https://cdn.jsdelivr.net/gh/zhengxuanyu10-png/apkstart@appstore/oss-proxy.json` | 同上「gh-proxy 镜像版」：GitHub 资源经 `gh-proxy.com` 转发，150 个 App / 208 个版本（国内网络用） |
 | `repo_mini.json` / `zhoumo_mini.json` / `zhoumo2_mini.json` | — | 30 条精简排错样本，不要添加为源 |
 
 raw 地址：`https://raw.githubusercontent.com/zhengxuanyu10-png/apkstart/appstore/<文件>`（国内可能不稳）。
 
 ## 维护记录
 
-- **2026-12-22** 修复下载链接协议：`alist.zhoumo.store:5244` 是纯 HTTP 端口，原先 JSON 里写成 `https://alist.zhoumo.store:5244/...`，TLS 握手失败（影响 `zhoumo2.json` 1830/2909 个版本、`zhoumo.json` 607/1643 个）；已把该端口链接统一改为 `http://`。`:5444` 是 HTTPS，未动。
-- **2026-12-22** 每个 JSON 使用独立 `identifier` 并让 `sourceURL` 指向自身：`zhoumo.json`/`repo.json` → `store.zhoumo.appstore`，`zhoumo2.json` → `store.zhoumo.appstore.full`，`oss.json` → `store.zhoumo.opensource`，mini 文件 → `.mini` 后缀。
-- 已知：`xin.iosxin.top` 的 31 个版本当前域名无 DNS 解析、暂不可下（条目保留，域名恢复后自动可用）。
-- 已知：`screenshotURLs` 均来自原站、为空数组；`iconURL` 与大部分下载链接都指向 `zz.zhoumo.store` / `alist.zhoumo.store`（单点）。
+- **2026-12-22（晚）用 student 实时源刷新 `zhoumo*.json`**：数据来自 student 服务器 `/opt/appstore` 的 `/repo.json`（`appstore-sync.timer` 每 6h 从原站 feed + `known.json` + AList 全库合成；2026-12-22 19:45 UTC+8 快照）。`zhoumo2.json` 从 11-15 旧快照 1932/2909 变为 1909/2889；`zhoumo.json` / `repo.json` 从 1643 变为 1909（仅最新版）；三个 mini 按「父文件前 30 条」重生成。
+- **2026-12-22（晚）清理死链**：`xin.iosxin.top`（31 条）与 `pw.appds.cn` / `pu.appds.cn`（4 条）域名均 NXDOMAIN（阿里 DNS 也查无解析），AList 全库里也没有同名替身 → 合计 **35 个死链 App 已从源中移除**。student 的 `sync.py` 同步加 `DEAD_HOSTS` 过滤，之后定时同步不会再带回。
+- **2026-12-22（晚）student 侧修复**：`serve.py` 的 `_https()` 原来把 `http://alist.zhoumo.store:5244/...` 强行升成 `https://`（该端口只开 HTTP → 1841 个版本 TLS 失败）；现对「显式非 80/443 端口」保留 http。`_to_altstore` 输出的 identifier/sourceURL 改为 `store.zhoumo.appstore.full` / `zhoumo2.json`。
+- **2026-12-22** 修复下载链接协议（`alist.zhoumo.store:5244` 的 https → http）；`zhoumo.json` / `repo.json` 607 个 App、`zhoumo2.json` 1830 个版本受影响，`zhoumo2_mini.json` 55 处。
+- **2026-12-22** 每个 JSON 独立 `identifier` 并让 `sourceURL` 指向自身：`zhoumo.json` / `repo.json` → `store.zhoumo.appstore`；`zhoumo2.json` → `store.zhoumo.appstore.full`；`oss.json` → `store.zhoumo.opensource`；`oss-proxy.json` → `store.zhoumo.opensource.proxy`；mini → `.mini` / `.full.mini`。
+- 已知：`screenshotURLs` 均为空数组；`iconURL` 与下载链接集中在 `zz.zhoumo.store` / `alist.zhoumo.store`（单点）；`bq.iosxin.top` 19 个版本仍可用（实测 206）。
+- 校验（2026-12-22 21:0x）：8 个 JSON 全部可解析，`bundleIdentifier` 无重复，`downloadURL` 全为 http(s)；`oss.json --check` 0 error / 2 warning（Facet、iReloc 上游本就无截图）。
 
-## oss.json（开源应用集）
+## oss.json / oss-proxy.json（开源应用集）
 
-- 来源：AltGallery（github.com/bebound/AltGallery，MIT，145 个开源 iOS App）+ AltStore 官方源（apps.altstore.io，6 个 App / 87 个版本）+ SideStore 官方源（apps.sidestore.io，1 个 App / 12 个版本）。
-- 合并规则：按 `bundleIdentifier` 去重（AltGallery 优先）；剔除 9 条 `patreon.com/file` 会员历史版本；只合并 `apps`，不复制上游顶层字段。
-- 维护：`python build_oss_source.py` 重新生成；`--check` 只校验；`--proxy` 把 GitHub raw/release 链接改写到 `https://gh-proxy.com/` 镜像。
+- 来源：AltGallery（github.com/bebound/AltGallery，MIT，约 145 个开源 iOS App）+ AltStore 官方源（apps.altstore.io，6 个 App / 87 个版本）+ SideStore 官方源（apps.sidestore.io，1 个 App / 12 个版本）。
+- 合并规则：按 `bundleIdentifier` 去重（AltGallery 优先）；剔除 9 条 `patreon.com/file` 会员历史版本；只合并 `apps`，不复制上游顶层字段；`tintColor` 去 `#`、`screenshots` 统一为 `screenshotURLs`。
+- `oss-proxy.json`：由 `python build_oss_source.py --proxy` 生成，全部 GitHub 链接（raw / release / user-images）改走 `https://gh-proxy.com/`，独立 identifier / sourceURL，其余同 `oss.json`。
+- 维护：`python build_oss_source.py`（生成 oss.json）、`--proxy`（生成 oss-proxy.json）、`--check [--out 文件]`（只校验）。
 - 版权归各自开发者，遵循各自开源许可。
 
 ## 其它
